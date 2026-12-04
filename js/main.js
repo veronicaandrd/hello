@@ -86,3 +86,51 @@
   window.addEventListener('resize', update);
   if (track) { track.scrollLeft = 0; update(); }
 })();
+
+/* Scroll reveal: figures fade in each time they come into view */
+(() => {
+  const items = [...document.querySelectorAll('.scroll-reveal')];
+  if (!items.length) return;
+
+  const mediaReady = el => new Promise(done => {
+    const m = el.querySelector('img, video');
+    if (!m) return done();
+    const video = m.tagName === 'VIDEO';
+    if (video ? m.readyState >= 1 : m.complete) return done();
+    m.addEventListener(video ? 'loadedmetadata' : 'load', done, {once: true});
+    m.addEventListener('error', done, {once: true});
+    setTimeout(done, 3000);
+  });
+
+  const zone = new Set();
+  const timers = new Map();
+  let last = 0;
+
+  const reveal = el => {
+    if (!zone.has(el)) return;
+    const now = performance.now();
+    const wait = Math.max(0, last + 110 - now);
+    last = now + wait;
+    clearTimeout(timers.get(el));
+    timers.set(el, setTimeout(() => el.classList.add('in'), wait));
+  };
+
+  const enter = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      const el = e.target;
+      if (!e.isIntersecting) return zone.delete(el);
+      zone.add(el);
+      if (!el.classList.contains('in')) mediaReady(el).then(() => reveal(el));
+    });
+  }, {rootMargin: '0px 0px -20% 0px'});
+
+  const leave = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) return;
+      clearTimeout(timers.get(e.target));
+      e.target.classList.remove('in');
+    });
+  });
+
+  items.forEach(el => { enter.observe(el); leave.observe(el); });
+})();
